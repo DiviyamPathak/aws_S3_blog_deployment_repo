@@ -30,7 +30,7 @@
         if (!markedPromise) {
             markedPromise = new Promise((resolve, reject) => {
                 const script = document.createElement("script");
-                script.src = "https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js";
+                script.src = "https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.umd.min.js";
                 script.async = true;
                 script.onload = () => {
                     if (window.marked && typeof window.marked.parse === "function") {
