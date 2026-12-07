@@ -66,3 +66,15 @@ jobs:
           aws s3 cp dist/posts/posts.json "s3://${S3_BUCKET}/posts/posts.json" \
             --cache-control "public, max-age=300, must-revalidate" \
             --content-type "application/json"
+
+      - name: Invalidate CloudFront entry points (optional)
+        env:
+          CLOUDFRONT_DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          if [ -n "${CLOUDFRONT_DISTRIBUTION_ID:-}" ]; then
+            aws cloudfront create-invalidation \
+              --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
+              --paths "/" "/index.html" "/posts/posts.json"
+          else
+            echo "Skipping CloudFront invalidation; configure CLOUDFRONT_DISTRIBUTION_ID to enable it."
+          fi
