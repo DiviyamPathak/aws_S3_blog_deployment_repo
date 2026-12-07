@@ -1,0 +1,37 @@
+[
+  {
+    "file": "post2.md",
+    "title": "Building a Python-First Operating System: Inside PCO/OS",
+    "description": "An experimental x86_64 operating system built around a Python-first kernel architecture using Codon, with hardware-facing components in C and Assembly."
+  },
+  {
+    "file": "post9.md",
+    "title": "Building a Serverless Network Latency Tracker with AWS, Terraform, and GitHub Actions",
+    "description": "A production-style serverless monitor that checks endpoint health, records latency history, and exposes results through an AWS-backed API."
+  },
+  {
+    "file": "post8.md",
+    "title": "7x Faster Python: Compiling an Auction Platform to Native Code with Codon",
+    "description": "A practical account of compiling a Python auction platform to native code and adapting the codebase for Codon's type and runtime model."
+  },
+  {
+    "file": "post1.md",
+    "title": "Virtual Memory in Linux, FreeBSD, NetBSD",
+    "description": "A comparative guide to virtual memory concepts and the tools used to inspect and configure memory across three Unix-like systems."
+  },
+  {
+    "file": "post4.md",
+    "title": "Understanding Blocking vs Non-Blocking I/O and Sync vs Async in FastAPI",
+    "description": "A practical explanation of execution models in FastAPI, with examples that connect event loops, blocking calls, and concurrent requests."
+  },
+  {
+    "file": "post6.md",
+    "title": "How to Fix Docker TLS Certificate Errors Caused by Jio Mobile Hotspot’s IPv6 Routing",
+    "description": "A troubleshooting walkthrough for diagnosing Docker TLS failures caused by broken IPv6 routing on a mobile hotspot."
+  },
+  {
+    "file": "post7.md",
+    "title": "Setting Up CI/CD for an Existing S3 Static Website",
+    "description": "A step-by-step guide to moving an existing S3-hosted static site to a GitHub Actions deployment workflow."
+  }
+]
