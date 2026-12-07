@@ -144,25 +144,38 @@
 
     async function loadArchive() {
         try {
-            const response = await fetch(new URL("posts/posts.json", document.baseURI));
+            const [response, metadataResponse] = await Promise.all([
+                fetch(new URL("posts/posts.json", document.baseURI)),
+                fetch(new URL("posts/posts-metadata.json", document.baseURI))
+            ]);
             if (!response.ok) throw new Error("The post index could not be loaded.");
             const rawEntries = await response.json();
             if (!Array.isArray(rawEntries)) throw new Error("The post index has an invalid format.");
 
+            // The filename-only index is retained for clients with older cached HTML/JS.
+            // Current clients get display titles and excerpts from the companion metadata file.
+            let metadataByFile = new Map();
+            if (metadataResponse.ok) {
+                const metadata = await metadataResponse.json();
+                if (Array.isArray(metadata)) {
+                    metadataByFile = new Map(metadata
+                        .filter(item => item && typeof item.file === "string")
+                        .map(item => [item.file, item]));
+                }
+            }
+
             const entries = rawEntries.map(item => {
-                // Keep compatibility with the original filename-only index.
-                const entry = typeof item === "string"
-                    ? { file: item, title: item.replace(/\.md$/i, ""), description: "" }
-                    : item;
+                const entry = typeof item === "string" ? { file: item } : item;
                 if (!entry || typeof entry.file !== "string" || !/^[a-zA-Z0-9_-]+\.md$/.test(entry.file)) {
                     throw new Error("The post index contains an invalid entry.");
                 }
+                const details = metadataByFile.get(entry.file) || entry;
                 return {
                     file: entry.file,
-                    title: typeof entry.title === "string" && entry.title.trim()
-                        ? entry.title.trim()
+                    title: typeof details.title === "string" && details.title.trim()
+                        ? details.title.trim()
                         : entry.file.replace(/\.md$/i, ""),
-                    description: typeof entry.description === "string" ? entry.description.trim() : ""
+                    description: typeof details.description === "string" ? details.description.trim() : ""
                 };
             });
 
