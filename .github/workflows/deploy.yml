@@ -30,6 +30,9 @@ jobs:
           mkdir -p dist/assets
           cp index.html dist/index.html
           cp -R posts dist/posts
+          # Keep the old root paths available for HTML already cached by CloudFront.
+          cp compat/style.css dist/style.css
+          cp compat/script.js dist/script.js
           cp "script.js" "dist/assets/script-${GITHUB_SHA}.js"
           sed -i "s|assets/script.__BUILD_SHA__.js|assets/script-${GITHUB_SHA}.js|" dist/index.html
 
@@ -67,6 +70,17 @@ jobs:
             --cache-control "public, max-age=300, must-revalidate" \
             --content-type "application/json"
 
+      - name: Refresh legacy compatibility assets
+        env:
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+        run: |
+          aws s3 cp dist/style.css "s3://${S3_BUCKET}/style.css" \
+            --cache-control "public, max-age=300, must-revalidate" \
+            --content-type "text/css"
+          aws s3 cp dist/script.js "s3://${S3_BUCKET}/script.js" \
+            --cache-control "public, max-age=300, must-revalidate" \
+            --content-type "application/javascript"
+
       - name: Invalidate CloudFront entry points (optional)
         env:
           CLOUDFRONT_DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
@@ -74,7 +88,7 @@ jobs:
           if [ -n "${CLOUDFRONT_DISTRIBUTION_ID:-}" ]; then
             aws cloudfront create-invalidation \
               --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
-              --paths "/" "/index.html" "/posts/posts.json"
+              --paths "/" "/index.html" "/style.css" "/script.js" "/posts/posts.json" "/posts/posts-metadata.json"
           else
             echo "Skipping CloudFront invalidation; configure CLOUDFRONT_DISTRIBUTION_ID to enable it."
           fi
