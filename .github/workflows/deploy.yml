@@ -69,6 +69,9 @@ jobs:
           aws s3 cp dist/posts/posts.json "s3://${S3_BUCKET}/posts/posts.json" \
             --cache-control "public, max-age=300, must-revalidate" \
             --content-type "application/json"
+          aws s3 cp dist/posts/posts-metadata.json "s3://${S3_BUCKET}/posts/posts-metadata.json" \
+            --cache-control "public, max-age=300, must-revalidate" \
+            --content-type "application/json"
 
       - name: Refresh legacy compatibility assets
         env:
@@ -88,7 +91,7 @@ jobs:
           if [ -n "${CLOUDFRONT_DISTRIBUTION_ID:-}" ]; then
             aws cloudfront create-invalidation \
               --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
-              --paths "/" "/index.html" "/style.css" "/script.js" "/posts/posts.json" "/posts/posts-metadata.json"
+              --paths "/" "/index.html" "/style.css" "/script.js" "/posts/*"
           else
             echo "Skipping CloudFront invalidation; configure CLOUDFRONT_DISTRIBUTION_ID to enable it."
           fi
