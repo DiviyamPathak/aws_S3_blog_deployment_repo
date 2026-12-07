@@ -33,7 +33,8 @@ This blog is hosted in an AWS S3 bucket.
 
 1. Changes are made in this Git repository.
 2. Pushing to `main` triggers the GitHub Actions workflow at `.github/workflows/deploy.yml`.
-3. The workflow syncs the static site files to the configured S3 bucket.
+3. The workflow prepares a deployment copy, gives the JavaScript bundle a commit-specific filename, and syncs the static site to the configured S3 bucket.
+4. S3 cache metadata is set by the workflow: HTML and the post index use a short five-minute lifetime, Markdown posts use one day, and versioned JavaScript is cached for one year as immutable. The old versioned JavaScript files are retained so clients with a recently cached HTML page can still load the script it references.
 
 The site is served through Amazon CloudFront:
 
