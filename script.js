@@ -1,93 +1,188 @@
-document.addEventListener("DOMContentLoaded", () => {
-  const postContent = document.getElementById("post-content");
-  const postListPage = document.getElementById("post-list-page");
-  const postPage = document.getElementById("post-page");
-  const backBtn = document.getElementById("back-btn");
-  const backBtn1 = document.getElementById("back-btn-1");
-  const postListEl = document.getElementById("post-list"); // container for links
+(() => {
+    "use strict";
 
-  if (window.location.protocol === "file:") {
-    postContent.innerHTML = `
-      <div style="color: red; text-align: center;">
-        ⚠️ Please run this site using a local server.<br>
-        Try <code>python3 -m http.server 8000</code> and visit
-        <a href="http://localhost:8000" style="color: inherit;">http://localhost:8000</a>
-      </div>
-    `;
-    return;
-  }
+    const postList = document.getElementById("post-list");
+    const postPage = document.getElementById("post-page");
+    const postContent = document.getElementById("post-content");
+    const archiveSection = postList.closest(".writing-section");
+    const backButtons = [
+        document.getElementById("back-btn"),
+        document.getElementById("back-btn-bottom")
+    ];
+    const year = document.getElementById("current-year");
+    const postCache = new Map();
+    const postMetadata = new Map();
+    let markedPromise;
 
-  // Fetch list of posts from posts.json
-  fetch("posts/posts.json")
-    .then((res) => res.json())
-    .then((files) => {
-      const ul = document.createElement("ul");
+    if (year) year.textContent = String(new Date().getFullYear());
 
-      files.forEach(async (file) => {
-        try {
-          const res = await fetch(`posts/${file}`);
-          const mdText = await res.text();
-          const headingMatch = mdText.match(/^#\s+(.*)/m); // first H1 as title
-          const title = headingMatch ? headingMatch[1] : file;
+    function setMessage(message, className = "loading-note") {
+        const paragraph = document.createElement("p");
+        paragraph.className = className;
+        paragraph.textContent = message;
+        postList.replaceChildren(paragraph);
+    }
 
-          const li = document.createElement("li");
-          const a = document.createElement("a");
-          a.href = "#";
-          a.textContent = title;
-          a.dataset.post = file;
-
-          a.addEventListener("click", async (e) => {
-            e.preventDefault();
-            await loadPost(file);
-          });
-
-          li.appendChild(a);
-          ul.appendChild(li);
-        } catch (err) {
-          console.error(`Failed to load ${file}:`, err);
+    function loadMarkdownParser() {
+        if (window.marked && typeof window.marked.parse === "function") {
+            return Promise.resolve(window.marked);
         }
-      });
+        if (!markedPromise) {
+            markedPromise = new Promise((resolve, reject) => {
+                const script = document.createElement("script");
+                script.src = "https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.umd.min.js";
+                script.async = true;
+                script.onload = () => {
+                    if (window.marked && typeof window.marked.parse === "function") {
+                        resolve(window.marked);
+                    } else {
+                        reject(new Error("The Markdown renderer could not be initialized."));
+                    }
+                };
+                script.onerror = () => reject(new Error("The Markdown renderer could not be loaded. Check your connection and try again."));
+                document.head.appendChild(script);
+            });
+        }
+        return markedPromise;
+    }
 
-      postListEl.appendChild(ul);
-    })
-    .catch((err) => {
-      postListEl.innerHTML = `<p style="color:red;">❌ Failed to load posts.json: ${err}</p>`;
+    async function fetchMarkdown(filename) {
+        if (!/^[a-zA-Z0-9_-]+\.md$/.test(filename)) {
+            throw new Error("Invalid post filename.");
+        }
+        if (!postCache.has(filename)) {
+            const url = new URL("posts/" + encodeURIComponent(filename), document.baseURI);
+            const request = fetch(url).then(response => {
+                if (!response.ok) throw new Error("Could not load " + filename + ".");
+                return response.text();
+            }).catch(error => {
+                postCache.delete(filename);
+                throw error;
+            });
+            postCache.set(filename, request);
+        }
+        return postCache.get(filename);
+    }
+
+    function createEntry(entry, index) {
+        const row = document.createElement("div");
+        row.className = "post-entry";
+
+        const number = document.createElement("span");
+        number.className = "post-number";
+        number.textContent = String(index + 1).padStart(2, "0");
+        number.setAttribute("aria-hidden", "true");
+
+        const link = document.createElement("a");
+        link.className = "post-entry-link";
+        link.href = "#post=" + encodeURIComponent(entry.file);
+        link.setAttribute("aria-label", "Read: " + entry.title);
+
+        const heading = document.createElement("span");
+        heading.className = "post-entry-title";
+        heading.textContent = entry.title;
+
+        const description = document.createElement("span");
+        description.className = "post-entry-description";
+        description.textContent = entry.description || "Open this note to read the full article.";
+
+        const arrow = document.createElement("span");
+        arrow.className = "post-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "↗";
+
+        link.append(heading, description);
+        link.addEventListener("click", event => {
+            event.preventDefault();
+            openPost(entry.file);
+        });
+        row.append(number, link, arrow);
+        return row;
+    }
+
+    async function openPost(filename, pushHistory = true) {
+        if (!/^[a-zA-Z0-9_-]+\.md$/.test(filename)) {
+            postContent.textContent = "That article could not be found.";
+            archiveSection.classList.add("hidden");
+            postPage.classList.remove("hidden");
+            return;
+        }
+
+        archiveSection.classList.add("hidden");
+        postPage.classList.remove("hidden");
+        postContent.textContent = "Loading article…";
+
+        if (pushHistory) {
+            history.pushState({ post: filename }, "", "#post=" + encodeURIComponent(filename));
+        }
+        window.scrollTo({ top: 0, behavior: "auto" });
+
+        const metadata = postMetadata.get(filename);
+        document.title = (metadata ? metadata.title : "Article") + " — Diviyam's Learning Blog";
+
+        try {
+            const [markdown, parser] = await Promise.all([
+                fetchMarkdown(filename),
+                loadMarkdownParser()
+            ]);
+            parser.setOptions({ breaks: true, gfm: true });
+            postContent.innerHTML = parser.parse(markdown);
+        } catch (error) {
+            postContent.textContent = error.message || "The article could not be loaded.";
+        }
+    }
+
+    function closePost(updateHistory = true) {
+        postPage.classList.add("hidden");
+        archiveSection.classList.remove("hidden");
+        document.title = "Diviyam's Learning Blog — Diviyam Pathak";
+        if (updateHistory && location.hash.startsWith("#post=")) {
+            history.pushState({}, "", location.pathname + location.search);
+        }
+        window.scrollTo({ top: 0, behavior: "auto" });
+    }
+
+    async function loadArchive() {
+        try {
+            const response = await fetch(new URL("posts/posts.json", document.baseURI));
+            if (!response.ok) throw new Error("The post index could not be loaded.");
+            const rawEntries = await response.json();
+            if (!Array.isArray(rawEntries)) throw new Error("The post index has an invalid format.");
+
+            const entries = rawEntries.map(item => {
+                // Keep compatibility with the original filename-only index.
+                const entry = typeof item === "string"
+                    ? { file: item, title: item.replace(/\.md$/i, ""), description: "" }
+                    : item;
+                if (!entry || typeof entry.file !== "string" || !/^[a-zA-Z0-9_-]+\.md$/.test(entry.file)) {
+                    throw new Error("The post index contains an invalid entry.");
+                }
+                return {
+                    file: entry.file,
+                    title: typeof entry.title === "string" && entry.title.trim()
+                        ? entry.title.trim()
+                        : entry.file.replace(/\.md$/i, ""),
+                    description: typeof entry.description === "string" ? entry.description.trim() : ""
+                };
+            });
+
+            entries.forEach(entry => postMetadata.set(entry.file, entry));
+            postList.replaceChildren(...entries.map(createEntry));
+            if (!entries.length) setMessage("No articles have been published yet.", "empty-note");
+        } catch (error) {
+            setMessage(error.message || "The archive could not be loaded.", "error-note");
+        }
+    }
+
+    backButtons.forEach(button => button.addEventListener("click", () => closePost()));
+    window.addEventListener("popstate", () => {
+        const match = location.hash.match(/^#post=(.+)$/);
+        if (match) openPost(decodeURIComponent(match[1]), false);
+        else closePost(false);
     });
 
-  // Back to list
-  backBtn.addEventListener("click", () => {
-    postPage.classList.add("hidden");
-    postListPage.classList.remove("hidden");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-
-  backBtn1.addEventListener("click", () => {
-    postPage.classList.add("hidden");
-    postListPage.classList.remove("hidden");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-
-  async function loadPost(filename) {
-    postContent.innerHTML = `<p>Loading <b>${filename}</b>...</p>`;
-    try {
-      const res = await fetch(`posts/${filename}`);
-      if (!res.ok) throw new Error("Post not found");
-      const mdText = await res.text();
-
-      marked.setOptions({
-        breaks: true,
-        headerIds: true,
-        mangle: false,
-      });
-
-      const html = marked.parse(mdText);
-      postContent.innerHTML = html;
-
-      postListPage.classList.add("hidden");
-      postPage.classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (err) {
-      postContent.innerHTML = `<p style="color:red;">❌ ${err.message}</p>`;
-    }
-  }
-});
+    loadArchive().then(() => {
+        const match = location.hash.match(/^#post=(.+)$/);
+        if (match) openPost(decodeURIComponent(match[1]), false);
+    });
+})();
