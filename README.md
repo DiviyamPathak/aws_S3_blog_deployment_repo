@@ -36,6 +36,6 @@ This blog is hosted in an AWS S3 bucket.
 3. The workflow prepares a deployment copy, gives the JavaScript bundle a commit-specific filename, and syncs the static site to the configured S3 bucket.
 4. S3 cache metadata is set by the workflow: HTML and the post index use a short five-minute lifetime, Markdown posts use one day, and versioned JavaScript is cached for one year as immutable. The old versioned JavaScript files are retained so clients with a recently cached HTML page can still load the script it references.
 
-The site is served through Amazon CloudFront:
+The site is served through Amazon CloudFront. To force immediate refreshes after deployment, optionally add a GitHub Actions secret named `CLOUDFRONT_DISTRIBUTION_ID` and grant the deployment IAM principal `cloudfront:CreateInvalidation`. The workflow then invalidates `/`, `/index.html`, and `/posts/posts.json`. Without that optional secret, CloudFront refreshes each object according to the cache headers above:
 
 https://d2q19wqrjjfgl.cloudfront.net/
