@@ -144,29 +144,31 @@
 
     async function loadArchive() {
         try {
-            const [response, metadataResponse] = await Promise.all([
-                fetch(new URL("posts/posts.json", document.baseURI)),
-                fetch(new URL("posts/posts-metadata.json", document.baseURI))
-            ]);
+            const response = await fetch(new URL("posts/posts.json", document.baseURI));
             if (!response.ok) throw new Error("The post index could not be loaded.");
             const rawEntries = await response.json();
             if (!Array.isArray(rawEntries)) throw new Error("The post index has an invalid format.");
 
-            // The filename-only index is retained for clients with older cached HTML/JS.
-            // Current clients get display titles and excerpts from the companion metadata file.
+            // Metadata is an enhancement only: a missing metadata file must not hide the archive.
             let metadataByFile = new Map();
-            if (metadataResponse.ok) {
-                const metadata = await metadataResponse.json();
-                if (Array.isArray(metadata)) {
-                    metadataByFile = new Map(metadata
-                        .filter(item => item && typeof item.file === "string")
-                        .map(item => [item.file, item]));
+            try {
+                const metadataResponse = await fetch(new URL("posts/posts-metadata.json", document.baseURI));
+                if (metadataResponse.ok) {
+                    const metadata = await metadataResponse.json();
+                    if (Array.isArray(metadata)) {
+                        metadataByFile = new Map(metadata
+                            .filter(item => item && typeof item.file === "string")
+                            .map(item => [item.file, item]));
+                    }
                 }
+            } catch (metadataError) {
+                console.warn("Post descriptions are temporarily unavailable:", metadataError);
             }
 
+            // Keep the historical filename-only index so cached legacy scripts continue to work.
             const entries = rawEntries.map(item => {
                 const entry = typeof item === "string" ? { file: item } : item;
-                if (!entry || typeof entry.file !== "string" || !/^[a-zA-Z0-9_-]+\.md$/.test(entry.file)) {
+                if (!entry || typeof entry.file !== "string" || !/^[a-zA-Z0-9_-]+\\.md$/.test(entry.file)) {
                     throw new Error("The post index contains an invalid entry.");
                 }
                 const details = metadataByFile.get(entry.file) || entry;
@@ -174,7 +176,7 @@
                     file: entry.file,
                     title: typeof details.title === "string" && details.title.trim()
                         ? details.title.trim()
-                        : entry.file.replace(/\.md$/i, ""),
+                        : entry.file.replace(/\\.md$/i, ""),
                     description: typeof details.description === "string" ? details.description.trim() : ""
                 };
             });
